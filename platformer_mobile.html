@@ -1,0 +1,184 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mobile Platformer with Editor</title>
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+    background: #000;
+}
+#gameCanvas {
+    display: block;
+    margin: auto;
+    background: skyblue;
+    touch-action: none;
+}
+#controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 20px;
+    z-index: 10;
+}
+.ctrl-btn {
+    width: 60px;
+    height: 60px;
+    background: rgba(255,255,255,0.5);
+    border-radius: 50%;
+    text-align: center;
+    line-height: 60px;
+    font-size: 30px;
+    user-select: none;
+}
+#editorBtn {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(255,255,255,0.8);
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-family: sans-serif;
+    z-index: 10;
+}
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div id="controls">
+    <div id="leftBtn" class="ctrl-btn">◀</div>
+    <div id="jumpBtn" class="ctrl-btn">⬆</div>
+    <div id="rightBtn" class="ctrl-btn">▶</div>
+</div>
+<div id="editorBtn">Editor</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W = window.innerWidth;
+let H = window.innerHeight;
+canvas.width = W;
+canvas.height = H;
+
+let keys = { left: false, right: false, up: false };
+let inEditor = false;
+
+// Touch controls
+document.getElementById('leftBtn').ontouchstart = e => { keys.left = true; e.preventDefault(); };
+document.getElementById('leftBtn').ontouchend = e => { keys.left = false; e.preventDefault(); };
+document.getElementById('rightBtn').ontouchstart = e => { keys.right = true; e.preventDefault(); };
+document.getElementById('rightBtn').ontouchend = e => { keys.right = false; e.preventDefault(); };
+document.getElementById('jumpBtn').ontouchstart = e => { keys.up = true; e.preventDefault(); };
+document.getElementById('jumpBtn').ontouchend = e => { keys.up = false; e.preventDefault(); };
+
+document.getElementById('editorBtn').onclick = () => { inEditor = !inEditor; };
+
+// Simple platformer data
+let player = { x: 50, y: 50, w: 30, h: 30, vx: 0, vy: 0, onGround: false };
+let gravity = 0.5;
+let speed = 3;
+let jumpPower = -10;
+
+let tiles = [];
+for(let i=0; i<20; i++) {
+    tiles.push({ x: i*50, y: H-50, w: 50, h: 50 });
+}
+
+function update() {
+    if (!inEditor) {
+        // Movement
+        player.vx = 0;
+        if (keys.left) player.vx = -speed;
+        if (keys.right) player.vx = speed;
+        if (keys.up && player.onGround) {
+            player.vy = jumpPower;
+            player.onGround = false;
+        }
+        // Gravity
+        player.vy += gravity;
+        player.x += player.vx;
+        player.y += player.vy;
+
+        // Collisions
+        player.onGround = false;
+        tiles.forEach(t => {
+            if (player.x < t.x + t.w && player.x + player.w > t.x &&
+                player.y < t.y + t.h && player.y + player.h > t.y) {
+                // Simple from top collision
+                if (player.vy > 0 && player.y + player.h - player.vy <= t.y) {
+                    player.y = t.y - player.h;
+                    player.vy = 0;
+                    player.onGround = true;
+                }
+            }
+        });
+    } else {
+        // Editor mode: tap to add/remove tiles
+        canvas.ontouchstart = e => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.touches[0].clientX - rect.left;
+            const y = e.touches[0].clientY - rect.top;
+            const tx = Math.floor(x / 50) * 50;
+            const ty = Math.floor(y / 50) * 50;
+            const existing = tiles.findIndex(t => t.x === tx && t.y === ty);
+            if (existing >= 0) {
+                tiles.splice(existing, 1);
+            } else {
+                tiles.push({ x: tx, y: ty, w: 50, h: 50 });
+            }
+        };
+    }
+}
+
+function draw() {
+    ctx.fillStyle = 'skyblue';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'red';
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    ctx.fillStyle = 'green';
+    tiles.forEach(t => {
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+    });
+
+    if (inEditor) {
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0,0,W,H);
+        ctx.fillStyle = 'white';
+        ctx.font = '20px sans-serif';
+        ctx.fillText('Editor Mode: Tap to add/remove tiles', 20, 40);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+
+// Fullscreen request on mobile
+document.body.addEventListener('click', () => {
+    if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen();
+    }
+}, { once: true });
+
+window.addEventListener('resize', () => {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+});
+
+</script>
+</body>
+</html>
